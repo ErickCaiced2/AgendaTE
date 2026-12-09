@@ -1,4 +1,4 @@
-"""Modelo de dominio del sistema de reservas del salón.
+"""Modelo de dominio del sistema de gestión de agenda de la cadena de salones.
 
 Reglas de negocio (supuestos v0.2, por confirmar con el cliente):
   R1. Un especialista solo atiende los servicios que ofrece.
@@ -12,23 +12,25 @@ Reglas de negocio (supuestos v0.2, por confirmar con el cliente):
         c) solo si a) y b) no dieron nada: primer horario libre del mismo
            especialista en los siguientes 7 días.
   R6. Los horarios se ofrecen cada 30 minutos.
-  R7. No se reserva en el pasado (empezar exactamente "ahora" sí). Sin reloj
+  R7. No se registran citas en el pasado (empezar exactamente "ahora" sí). Sin reloj
       (ahora=None) no se aplica.
   R8. Un cliente no puede tener dos citas confirmadas traslapadas.
   R9. Sin especialista elegido se asigna el favorito del cliente si está
       disponible; si no, el primero disponible en orden alfabético.
-  R10. La reserva se confirma de inmediato con un código único "R-NNNN".
+  R10. La cita se confirma de inmediato con un código único "R-NNNN".
   R11. Una cita equivale a un solo servicio.
-  R12. "Mis citas" muestra solo citas confirmadas desde "ahora", en orden.
-  R13. Reprogramar, cancelar y cambiar la duración exigen 24 horas de
-       anticipación (exactamente 24 horas sí) y que la cita sea del cliente.
+  R12. Las citas de un cliente son solo las confirmadas desde "ahora", en orden.
+  R13. Reprogramar, cambiar la duración y cancelar a pedido del cliente exigen
+       24 horas de anticipación (exactamente 24 horas sí). Toda modificación
+       indica quién la hizo.
   R14. Cancelar libera el horario; la cita queda "cancelada".
   R15. Duración de una cita: múltiplo de 30 minutos, hasta 240.
-  R16. Reservar, reprogramar, cancelar, cambiar duración y reasignar
+  R16. Registrar, reprogramar, cancelar, cambiar duración y reasignar
        notifican al cliente y al especialista (por correo). Un rechazo no notifica.
   R17. Recordatorio: 24 horas antes, solo al cliente, una vez por cita.
   R18. Reasignar exige que el nuevo especialista ofrezca el servicio y esté libre.
-  R19. Solo el especialista asignado agrega notas; las notas no las ve el cliente.
+  R19. Cualquier persona del personal agrega notas (máximo 200 caracteres) y
+       queda su nombre como autor; las notas no las ve el cliente.
   R20. Días laborables, ausencias y eventos recurrentes (descansos) bloquean
        horarios; no se pueden crear si hay citas confirmadas futuras en conflicto.
   R21. Un festivo no se puede declarar si hay citas confirmadas ese día.
@@ -37,12 +39,27 @@ Reglas de negocio (supuestos v0.2, por confirmar con el cliente):
   R23. Las operaciones de administración exigen el rol "administrador".
   R24. No se elimina un servicio, no se da de baja a un especialista ni se
        cierra una sede con citas confirmadas futuras.
-  R25. Cambiar la duración de un servicio no altera las citas ya reservadas.
+  R25. Cambiar la duración de un servicio no altera las citas ya registradas.
   R26. Horas trabajadas: atendidas = citas ya terminadas; programadas = jornada
        de los días laborables sin festivos ni ausencias.
   R27. Toda cita registra el canal ("presencial" o "telefónica") y quién la
        registró; sin cualquiera de los dos no se registra.
   R28. El cliente, el servicio y el especialista son obligatorios y deben existir.
+  R29. Si el salón cancela una cita (origen "salón") no rige el plazo de 24
+       horas y el cliente recibe un aviso distinto. Origen: "cliente" o "salón".
+  R30. Roles: administrador (todas las operaciones) y estilista (registrar y
+       modificar citas, consultar agenda y disponibilidad, agregar notas).
+  R31. Cada persona del personal pertenece a una sede y solo opera en ella.
+  R32. Solo un administrador de la sede asigna roles; una sede no puede
+       quedarse sin administrador.
+  R33. Una sede cerrada no atiende: no se registran citas en ella.
+  R34. Un especialista ofrece al menos un servicio; no se le quita un servicio
+       con citas confirmadas futuras de ese servicio.
+  R35. Registrar una preferencia indica quién la registró; el contacto del
+       cliente debe ser un correo válido. La ficha muestra quién la actualizó.
+  R36. El reporte de citas cuenta todas las citas del rango por canal y separa
+       las canceladas según su origen (cliente o salón); por servicio y por
+       especialista cuenta solo las confirmadas.
 """
 import math
 import re
@@ -79,17 +96,18 @@ MOTIVO_OCUPADO = "Horario ocupado"
 MOTIVO_PASADO = "La fecha ya pasó"
 MOTIVO_CLIENTE_OCUPADO = "El cliente ya tiene una cita en ese horario"
 MOTIVO_SIN_ESPECIALISTA = "No hay especialistas disponibles"
-MOTIVO_OTRO_CLIENTE = "La cita pertenece a otro cliente"
 MOTIVO_YA_CANCELADA = "La cita ya está cancelada"
 MOTIVO_FUERA_PLAZO = "Fuera del plazo permitido (mínimo 24 horas de anticipación)"
 MOTIVO_DURACION_INVALIDA = "Duración inválida (múltiplos de 30 minutos, máximo 240)"
 MOTIVO_MISMO_ESPECIALISTA = "La cita ya está asignada a ese especialista"
 MOTIVO_ESPECIALISTA_INEXISTENTE = "El especialista no existe"
 MOTIVO_NOTA_VACIA = "La nota no puede estar vacía"
-MOTIVO_SOLO_ASIGNADO = "Solo el especialista asignado puede agregar notas"
+MOTIVO_NOTA_LARGA = "La nota es demasiado larga (máximo 200 caracteres)"
+MOTIVO_SIN_AUTOR = "Debe indicar quién agrega la nota"
 MOTIVO_PREFERENCIA_INVALIDA = "Preferencia no válida"
 MOTIVO_VALOR_VACIO = "El valor de la preferencia no puede estar vacío"
 MOTIVO_HORARIO_INVALIDO = "Horario preferido no válido"
+MOTIVO_CONTACTO_INVALIDO = "El contacto debe ser un correo válido"
 MOTIVO_ACCESO_DENEGADO = "Acceso denegado"
 MOTIVO_SERVICIO_EXISTE = "El servicio ya existe"
 MOTIVO_SERVICIO_INEXISTENTE = "El servicio no existe"
@@ -112,17 +130,44 @@ MOTIVO_SEDE_EXISTE = "La sede ya existe"
 MOTIVO_SEDE_INEXISTENTE = "La sede no existe"
 MOTIVO_CIUDAD_OBLIGATORIA = "La ciudad es obligatoria"
 MOTIVO_SEDE_CON_CITAS = "La sede tiene citas futuras"
+MOTIVO_SEDE_SIN_NOMBRE = "El nombre de la sede es obligatorio"
+MOTIVO_SEDE_YA_CERRADA = "La sede ya está cerrada"
+MOTIVO_SEDE_CERRADA = "La sede está cerrada"
+MOTIVO_SERVICIO_SIN_NOMBRE = "El nombre del servicio es obligatorio"
+MOTIVO_ESPECIALISTA_SIN_NOMBRE = "El nombre del especialista es obligatorio"
+MOTIVO_SIN_SERVICIOS = "Debe ofrecer al menos un servicio"
+MOTIVO_SERVICIO_CON_CITAS_DEL_ESPECIALISTA = "El especialista tiene citas futuras de ese servicio"
+MOTIVO_ROL_INVALIDO = "Rol no válido"
+MOTIVO_SIN_ROL = "La persona no tiene rol asignado"
+MOTIVO_OTRA_SEDE = "La persona no pertenece a esa sede"
+MOTIVO_ULTIMO_ADMIN = "La sede no puede quedarse sin administrador"
+MOTIVO_OPERACION_DESCONOCIDA = "Operación desconocida"
+MOTIVO_PERSONA_SIN_NOMBRE = "El nombre de la persona es obligatorio"
 MOTIVO_CANAL_INVALIDO = "Canal no válido"
 MOTIVO_SIN_REGISTRADOR = "Debe indicar quién registra la cita"
 MOTIVO_SIN_CLIENTE = "El nombre del cliente es obligatorio"
+MOTIVO_SIN_RESPONSABLE = "Debe indicar quién realiza el cambio"
+MOTIVO_ORIGEN_INVALIDO = "Origen de cancelación no válido"
 
 CANALES = ("presencial", "telefónica")
+ORIGENES_CANCELACION = ("cliente", "salón")
+ROL_ESTILISTA = "estilista"
+OPERACIONES = ("registrar cita", "modificar cita", "consultar agenda", "consultar disponibilidad",
+               "agregar nota", "administrar calendario", "administrar servicios",
+               "administrar personal", "administrar sedes", "ver reportes")
+PERMISOS = {
+    ROL_ADMIN: frozenset(OPERACIONES),
+    ROL_ESTILISTA: frozenset({"registrar cita", "modificar cita", "consultar agenda",
+                              "consultar disponibilidad", "agregar nota"}),
+}
+MAX_NOTA = 200
 
 MENSAJE_SIN_DISPONIBILIDAD = "Sin disponibilidad en los próximos 7 días"
 MENSAJE_SIN_CITAS = "No tiene citas programadas"
 MENSAJE_CODIGO_INEXISTENTE = "Código de reserva no encontrado"
 MENSAJE_AGENDA_VACIA = "No tiene citas para esa fecha"
 MENSAJE_SIN_HISTORIAL = "Sin historial de citas"
+MENSAJE_SIN_PREFERENCIAS = "Sin preferencias registradas"
 MENSAJE_SIN_SERVICIOS = "No se encontraron servicios"
 MENSAJE_SIN_SEDES_EN_CIUDAD = "No hay sedes en esa ciudad"
 MENSAJE_SIN_SEDES_CERCA = "No hay sedes en ese radio"
@@ -143,10 +188,6 @@ class AccesoDenegado(OperacionRechazada):
 class ReservaNoEncontrada(OperacionRechazada):
     def __init__(self):
         super().__init__(MENSAJE_CODIGO_INEXISTENTE)
-
-    @property
-    def mensaje(self) -> str:
-        return self.motivo
 
 
 @dataclass(frozen=True)
@@ -187,6 +228,8 @@ class Cita:
     notas: list = field(default_factory=list)
     canal: str = "presencial"
     registrado_por: str = ""
+    modificado_por: str = ""
+    origen_cancelacion: str = ""
 
     @property
     def minutos(self) -> int:
@@ -236,6 +279,15 @@ class Registro:
     hora: str
     estado: str
     notas: tuple = ()
+    canal: str = ""
+
+
+@dataclass
+class Ficha:
+    cliente: str
+    preferencias: dict = field(default_factory=dict)
+    actualizada_por: str = ""
+    mensaje: Optional[str] = None
 
 
 @dataclass
@@ -265,6 +317,8 @@ class Reporte:
     canceladas: int = 0
     por_servicio: dict = field(default_factory=dict)
     por_especialista: dict = field(default_factory=dict)
+    por_canal: dict = field(default_factory=dict)
+    canceladas_por_origen: dict = field(default_factory=dict)
     tasa_cancelacion: float = 0.0
     mensaje: Optional[str] = None
 
@@ -296,6 +350,7 @@ class Sede:
         self.citas: list = []
         self.notificaciones: list = []
         self.fichas: dict = {}
+        self.fichas_actualizadas_por: dict = {}
         self._contador = 0
         self._recordadas: set = set()
 
@@ -313,6 +368,8 @@ class Sede:
         """Devuelve el motivo por el que NO se puede, o None si está libre."""
         esp = self.especialistas[especialista]
         serv = self.servicios[servicio]
+        if not self.activa:
+            return MOTIVO_SEDE_CERRADA
         if self.ahora is not None and inicio < self.ahora:
             return MOTIVO_PASADO
         if servicio not in esp.servicios:
@@ -376,6 +433,8 @@ class Sede:
         return cita
 
     def mis_citas(self, cliente: str) -> MisCitas:
+        if not cliente.strip():
+            raise OperacionRechazada(MOTIVO_SIN_CLIENTE)
         propias = sorted((c for c in self.citas
                           if c.cliente == cliente and c.estado == ESTADO_CONFIRMADA
                           and (self.ahora is None or c.inicio >= self.ahora)),
@@ -400,6 +459,7 @@ class Sede:
             "estado": cita.estado,
             "canal": cita.canal,
             "registrado por": cita.registrado_por,
+            "modificado por": cita.modificado_por,
         }
 
     @staticmethod
@@ -412,40 +472,46 @@ class Sede:
                        and c.estado == ESTADO_CONFIRMADA),
                       key=lambda c: c.inicio)
 
-    def reprogramar(self, cliente: str, codigo: str, nuevo_inicio: datetime) -> Cita:
-        cita = self._cita_del_cliente(cliente, codigo)
+    def reprogramar(self, codigo: str, nuevo_inicio: datetime, personal: str) -> Cita:
+        cita = self._cita_modificable(codigo, personal)
         self._exigir_plazo(cita)
         motivo = self.evaluar(cita.especialista, cita.servicio, nuevo_inicio,
                               minutos=cita.minutos, ignorar=cita)
         if motivo is not None:
             raise OperacionRechazada(motivo)
         nuevo_fin = nuevo_inicio + timedelta(minutes=cita.minutos)
-        if self._cliente_ocupado(cliente, nuevo_inicio, nuevo_fin, ignorar=cita):
+        if self._cliente_ocupado(cita.cliente, nuevo_inicio, nuevo_fin, ignorar=cita):
             raise OperacionRechazada(MOTIVO_CLIENTE_OCUPADO)
         cita.inicio, cita.fin = nuevo_inicio, nuevo_fin
+        cita.modificado_por = personal.strip()
         self._notificar("reprogramación", cita)
         return cita
 
-    def cancelar(self, cliente: str, codigo: str) -> Cita:
-        cita = self._cita_del_cliente(cliente, codigo)
-        self._exigir_plazo(cita)
+    def cancelar(self, codigo: str, personal: str, origen: str = "cliente") -> Cita:
+        cita = self._cita_modificable(codigo, personal)
+        if origen not in ORIGENES_CANCELACION:
+            raise OperacionRechazada(MOTIVO_ORIGEN_INVALIDO)
+        if origen == "cliente":
+            self._exigir_plazo(cita)
         cita.estado = ESTADO_CANCELADA
-        self._notificar("cancelación", cita)
+        cita.origen_cancelacion = origen
+        cita.modificado_por = personal.strip()
+        self._notificar("cancelación", cita, origen)
         return cita
 
-    def cambiar_duracion(self, cliente: str, codigo: str, minutos: int) -> Cita:
-        cita = self._cita_del_cliente(cliente, codigo)
-        if minutos <= 0 or minutos % 30 != 0 or minutos > DURACION_MAXIMA_MIN:
-            raise OperacionRechazada(MOTIVO_DURACION_INVALIDA)
+    def cambiar_duracion(self, codigo: str, minutos: int, personal: str) -> Cita:
+        cita = self._cita_modificable(codigo, personal)
+        self._validar_duracion(minutos)
         self._exigir_plazo(cita)
         motivo = self.evaluar(cita.especialista, cita.servicio, cita.inicio,
                               minutos=minutos, ignorar=cita)
         if motivo is not None:
             raise OperacionRechazada(motivo)
         nuevo_fin = cita.inicio + timedelta(minutes=minutos)
-        if self._cliente_ocupado(cliente, cita.inicio, nuevo_fin, ignorar=cita):
+        if self._cliente_ocupado(cita.cliente, cita.inicio, nuevo_fin, ignorar=cita):
             raise OperacionRechazada(MOTIVO_CLIENTE_OCUPADO)
         cita.fin = nuevo_fin
+        cita.modificado_por = personal.strip()
         self._notificar("modificación", cita)
         return cita
 
@@ -473,10 +539,8 @@ class Sede:
         citas = self.citas_de(especialista, dia)
         return Agenda(citas, None if citas else MENSAJE_AGENDA_VACIA)
 
-    def reasignar(self, codigo: str, nuevo: str) -> Cita:
-        cita = self.buscar_por_codigo(codigo)
-        if cita.estado == ESTADO_CANCELADA:
-            raise OperacionRechazada(MOTIVO_YA_CANCELADA)
+    def reasignar(self, codigo: str, nuevo: str, personal: str) -> Cita:
+        cita = self._cita_modificable(codigo, personal)
         if nuevo not in self.especialistas:
             raise OperacionRechazada(MOTIVO_ESPECIALISTA_INEXISTENTE)
         if nuevo == cita.especialista:
@@ -487,6 +551,7 @@ class Sede:
             raise OperacionRechazada(motivo)
         anterior = cita.especialista
         cita.especialista = nuevo
+        cita.modificado_por = personal.strip()
         f, h = cita.inicio.date().isoformat(), cita.inicio.strftime("%H:%M")
         c = cita
         self._enviar(c.cliente, "reasignación", c,
@@ -499,14 +564,20 @@ class Sede:
 
     def agregar_nota(self, autor: str, codigo: str, texto: str) -> Cita:
         cita = self.buscar_por_codigo(codigo)
+        if not autor.strip():
+            raise OperacionRechazada(MOTIVO_SIN_AUTOR)
         if not texto.strip():
             raise OperacionRechazada(MOTIVO_NOTA_VACIA)
-        if autor != cita.especialista:
-            raise OperacionRechazada(MOTIVO_SOLO_ASIGNADO)
-        cita.notas.append((autor, texto.strip()))
+        if len(texto.strip()) > MAX_NOTA:
+            raise OperacionRechazada(MOTIVO_NOTA_LARGA)
+        cita.notas.append((autor.strip(), texto.strip()))
         return cita
 
-    def registrar_preferencia(self, cliente: str, tipo: str, valor: str) -> None:
+    def registrar_preferencia(self, cliente: str, tipo: str, valor: str, personal: str) -> None:
+        if not personal.strip():
+            raise OperacionRechazada(MOTIVO_SIN_RESPONSABLE)
+        if not cliente.strip():
+            raise OperacionRechazada(MOTIVO_SIN_CLIENTE)
         if tipo not in TIPOS_PREFERENCIA:
             raise OperacionRechazada(MOTIVO_PREFERENCIA_INVALIDA)
         if not valor.strip():
@@ -515,12 +586,24 @@ class Sede:
             raise OperacionRechazada(MOTIVO_ESPECIALISTA_INEXISTENTE)
         if tipo == "horario preferido" and valor not in HORARIOS_PREFERIDOS:
             raise OperacionRechazada(MOTIVO_HORARIO_INVALIDO)
+        if tipo == "contacto" and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", valor.strip()) is None:
+            raise OperacionRechazada(MOTIVO_CONTACTO_INVALIDO)
         self.fichas.setdefault(cliente, {})[tipo] = valor.strip()
+        self.fichas_actualizadas_por[cliente] = personal.strip()
 
     def ficha(self, cliente: str) -> dict:
         return dict(self.fichas.get(cliente, {}))
 
-    def historial(self, cliente: str, personal: bool = False) -> Historial:
+    def consultar_ficha(self, cliente: str) -> Ficha:
+        if not cliente.strip():
+            raise OperacionRechazada(MOTIVO_SIN_CLIENTE)
+        preferencias = self.ficha(cliente)
+        return Ficha(cliente, preferencias, self.fichas_actualizadas_por.get(cliente, ""),
+                     None if preferencias else MENSAJE_SIN_PREFERENCIAS)
+
+    def historial(self, cliente: str) -> Historial:
+        if not cliente.strip():
+            raise OperacionRechazada(MOTIVO_SIN_CLIENTE)
         registros = []
         for c in sorted(self.citas, key=lambda c: c.inicio, reverse=True):
             estado = self._estado_visible(c)
@@ -529,18 +612,11 @@ class Sede:
             registros.append(Registro(
                 c.servicio, c.especialista, c.inicio.date().isoformat(),
                 c.inicio.strftime("%H:%M"), estado,
-                tuple(texto for _, texto in c.notas) if personal else ()))
+                tuple(texto for _, texto in c.notas), c.canal))
         return Historial(registros, None if registros else MENSAJE_SIN_HISTORIAL)
 
     def especialistas_para(self, servicio: str) -> list:
         return sorted(n for n, e in self.especialistas.items() if servicio in e.servicios)
-
-    def elegir_especialista(self, servicio: str, especialista: str) -> str:
-        if especialista not in self.especialistas:
-            raise OperacionRechazada(MOTIVO_ESPECIALISTA_INEXISTENTE)
-        if servicio not in self.especialistas[especialista].servicios:
-            raise OperacionRechazada(MOTIVO_NO_OFRECE)
-        return especialista
 
     def horarios_libres(self, especialistas: list, servicio: str, dia: date) -> dict:
         for nombre in especialistas:
@@ -551,6 +627,8 @@ class Sede:
 
     def crear_servicio(self, rol: str, nombre: str, duracion_min: int, tipo: str = "") -> Servicio:
         _exigir_admin(rol)
+        if not nombre.strip():
+            raise OperacionRechazada(MOTIVO_SERVICIO_SIN_NOMBRE)
         if nombre in self.servicios:
             raise OperacionRechazada(MOTIVO_SERVICIO_EXISTE)
         self._validar_duracion(duracion_min)
@@ -578,8 +656,12 @@ class Sede:
     def alta_especialista(self, rol: str, nombre: str, servicios: frozenset,
                           entrada: time, salida: time) -> Especialista:
         _exigir_admin(rol)
+        if not nombre.strip():
+            raise OperacionRechazada(MOTIVO_ESPECIALISTA_SIN_NOMBRE)
         if nombre in self.especialistas:
             raise OperacionRechazada(MOTIVO_ESPECIALISTA_EXISTE)
+        if not servicios:
+            raise OperacionRechazada(MOTIVO_SIN_SERVICIOS)
         desconocidos = servicios - set(self.servicios)
         if desconocidos:
             raise OperacionRechazada(f"Servicio no definido en la sede: {sorted(desconocidos)[0]}")
@@ -587,6 +669,20 @@ class Sede:
             raise OperacionRechazada(MOTIVO_JORNADA_INVALIDA)
         self.especialistas[nombre] = Especialista(nombre, servicios, entrada, salida)
         return self.especialistas[nombre]
+
+    def asignar_servicios(self, rol: str, nombre: str, servicios: frozenset) -> Especialista:
+        _exigir_admin(rol)
+        esp = self._especialista(nombre)
+        if not servicios:
+            raise OperacionRechazada(MOTIVO_SIN_SERVICIOS)
+        desconocidos = servicios - set(self.servicios)
+        if desconocidos:
+            raise OperacionRechazada(f"Servicio no definido en la sede: {sorted(desconocidos)[0]}")
+        quitados = esp.servicios - servicios
+        if self._futuras(lambda c: c.especialista == nombre and c.servicio in quitados):
+            raise OperacionRechazada(MOTIVO_SERVICIO_CON_CITAS_DEL_ESPECIALISTA)
+        esp.servicios = frozenset(servicios)
+        return esp
 
     def modificar_jornada(self, rol: str, nombre: str, entrada: time, salida: time) -> Especialista:
         _exigir_admin(rol)
@@ -692,6 +788,8 @@ class Sede:
             total=len(en_rango), confirmadas=len(confirmadas), canceladas=len(canceladas),
             por_servicio=dict(sorted(Counter(c.servicio for c in confirmadas).items())),
             por_especialista=dict(sorted(Counter(c.especialista for c in confirmadas).items())),
+            por_canal=dict(sorted(Counter(c.canal for c in en_rango).items())),
+            canceladas_por_origen=dict(sorted(Counter(c.origen_cancelacion for c in canceladas).items())),
             tasa_cancelacion=round(len(canceladas) / len(en_rango) * 100, 1))
 
     def posiciones(self, momento: datetime) -> list:
@@ -751,10 +849,10 @@ class Sede:
                    and c.cliente == cliente and inicio < c.fin and c.inicio < fin
                    for c in self.citas)
 
-    def _cita_del_cliente(self, cliente: str, codigo: str) -> Cita:
+    def _cita_modificable(self, codigo: str, personal: str) -> Cita:
+        if not personal.strip():
+            raise OperacionRechazada(MOTIVO_SIN_RESPONSABLE)
         cita = self.buscar_por_codigo(codigo)
-        if cita.cliente != cliente:
-            raise OperacionRechazada(MOTIVO_OTRO_CLIENTE)
         if cita.estado == ESTADO_CANCELADA:
             raise OperacionRechazada(MOTIVO_YA_CANCELADA)
         return cita
@@ -773,7 +871,7 @@ class Sede:
     def _enviar(self, destinatario: str, tipo: str, cita: Cita, mensaje: str) -> None:
         self.notificaciones.append(Notificacion(destinatario, tipo, cita.codigo, mensaje))
 
-    def _notificar(self, tipo: str, c: Cita) -> None:
+    def _notificar(self, tipo: str, c: Cita, origen: str = "cliente") -> None:
         f, h = c.inicio.date().isoformat(), c.inicio.strftime("%H:%M")
         plantillas = {
             "confirmación": (
@@ -790,6 +888,8 @@ class Sede:
                 f"La duración de la cita de {c.cliente} ({c.servicio}) del {f} fue cambiada a {c.minutos} minutos ({c.codigo})"),
         }
         para_cliente, para_especialista = plantillas[tipo]
+        if tipo == "cancelación" and origen == "salón":
+            para_cliente = f"El salón canceló su cita de {c.servicio} con {c.especialista} del {f} a las {h} ({c.codigo})"
         self._enviar(c.cliente, tipo, c, para_cliente)
         self._enviar(c.especialista, tipo, c, para_especialista)
 
@@ -819,15 +919,62 @@ class Sede:
         return resultado[:MAX_ALTERNATIVAS]
 
 
+@dataclass
+class Miembro:
+    nombre: str
+    rol: str
+    sede: str
+
+
 class Cadena:
     def __init__(self):
         self.sedes: dict = {}
+        self.personal: dict = {}
+
+    def agregar_personal(self, nombre: str, rol: str, sede: str) -> None:
+        self.personal[nombre] = Miembro(nombre, rol, sede)
+
+    def rol_de(self, nombre: str) -> Optional[str]:
+        return self.personal[nombre].rol if nombre in self.personal else None
+
+    def sede_de(self, nombre: str) -> Optional[str]:
+        return self.personal[nombre].sede if nombre in self.personal else None
+
+    def autorizar(self, usuario: str, operacion: str, sede: str) -> None:
+        if usuario not in self.personal:
+            raise OperacionRechazada(MOTIVO_SIN_ROL)
+        if operacion not in OPERACIONES:
+            raise OperacionRechazada(MOTIVO_OPERACION_DESCONOCIDA)
+        if sede not in self.sedes:
+            raise OperacionRechazada(MOTIVO_SEDE_INEXISTENTE)
+        miembro = self.personal[usuario]
+        if miembro.sede != sede:
+            raise OperacionRechazada(MOTIVO_OTRA_SEDE)
+        if operacion not in PERMISOS[miembro.rol]:
+            raise AccesoDenegado()
+
+    def asignar_rol(self, actor: str, nombre: str, rol: str, sede: str) -> Miembro:
+        self.autorizar(actor, "administrar personal", sede)
+        if not nombre.strip():
+            raise OperacionRechazada(MOTIVO_PERSONA_SIN_NOMBRE)
+        if rol not in PERMISOS:
+            raise OperacionRechazada(MOTIVO_ROL_INVALIDO)
+        actual = self.personal.get(nombre)
+        if actual is not None and actual.rol == ROL_ADMIN and (rol != ROL_ADMIN or actual.sede != sede):
+            otros = [m for m in self.personal.values()
+                     if m.sede == actual.sede and m.rol == ROL_ADMIN and m.nombre != nombre]
+            if not otros:
+                raise OperacionRechazada(MOTIVO_ULTIMO_ADMIN)
+        self.personal[nombre] = Miembro(nombre, rol, sede)
+        return self.personal[nombre]
 
     def agregar_sede(self, sede: Sede) -> None:
         self.sedes[sede.nombre] = sede
 
     def crear_sede(self, rol: str, nombre: str, ciudad: str, ubicacion: tuple = (0.0, 0.0)) -> Sede:
         _exigir_admin(rol)
+        if not nombre.strip():
+            raise OperacionRechazada(MOTIVO_SEDE_SIN_NOMBRE)
         if nombre in self.sedes:
             raise OperacionRechazada(MOTIVO_SEDE_EXISTE)
         if not ciudad.strip():
@@ -839,6 +986,8 @@ class Cadena:
         _exigir_admin(rol)
         if nombre not in self.sedes:
             raise OperacionRechazada(MOTIVO_SEDE_INEXISTENTE)
+        if not self.sedes[nombre].activa:
+            raise OperacionRechazada(MOTIVO_SEDE_YA_CERRADA)
         if self.sedes[nombre]._futuras(lambda c: True):
             raise OperacionRechazada(MOTIVO_SEDE_CON_CITAS)
         self.sedes[nombre].activa = False

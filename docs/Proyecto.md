@@ -1,10 +1,10 @@
 # Proyecto Salón
 
 ## Visión
-Para el personal de los salones de belleza y peluquería (estilistas, recepcionistas y administradores de sede),\
-Que necesitan registrar las citas de sus clientes y administrar sus horarios y sus sedes sin depender de agendas en papel ni de coordinar por llamadas,\
+Para el personal de la cadena de salones de peluquería y belleza (estilistas, especialistas y administradores de sede),\
+Que necesitan gestionar las citas y la información de sus clientes (historial, preferencias y contacto) y organizar los horarios del personal desde un solo calendario para todas las sedes,\
 El sistema de gestión de agenda es una plataforma web y móvil de administración de horarios, citas y sedes,\
-Que permite planificar la jornada de cada persona, controlar la agenda de cada sede y mantener el calendario laboral en un solo lugar\
+Que permite planificar la jornada del personal, controlar la agenda de cada sede y mantener el calendario laboral en un solo lugar\
 A diferencia de las agendas en papel, las hojas de cálculo o la coordinación por teléfono,\
 El sistema mantiene la agenda de todas las sedes al día y disponible las 24 horas del día, los 7 días de la semana.
 
@@ -115,33 +115,33 @@ personal, para decidir con información confiable.
 
 ## Criterios de calidad
 
-Cada criterio se evalúa como **Cumple**, **Parcial** o **No cumple**. Medición al 2026-12-02 sobre la implementación congelada de la versión anterior (11 features, 286 casos y 2108 pasos, todos en verde); los criterios 1 y 2 se reevalúan al rehacer los `.feature` (`python -m behave`); la matriz sale de `python tools/trazabilidad.py --check`.
+Cada criterio se evalúa como **Cumple**, **Parcial** o **No cumple**. Medición al 2026-12-09 sobre la versión orientada al personal (17 features, 525 casos y 4077 pasos, todos en verde); los criterios 1 y 2 se reevalúan al rehacer los `.feature` (`python -m behave`); la matriz sale de `python tools/trazabilidad.py --check`.
 
 ### Especificación y trazabilidad
 | # | Criterio | Estado | Evidencia |
 |---|---|---|---|
 | 1 | Cadena Visión → Objetivo → Capacidad → Característica con IDs estables | Cumple | 6 objetivos, 17 capacidades, 43 características |
 | 2 | Todo escenario etiquetado (`@objetivo-N @capacidad-N.M @N.M.K`) y matriz generada sin huecos | Cumple | `--check` sin problemas; `docs/Trazabilidad.md` |
-| 3 | Cada característica con al menos 3 escenarios | Cumple | Mínimo 4 (1.2.2 y 2.1.3) |
-| 4 | Cada característica con caso feliz y caso de rechazo o límite | Parcial | Verificado por feature, no por característica; 1.2.2 solo tiene "sin citas" como caso negativo |
+| 3 | Cada característica con al menos 3 escenarios | Cumple | Mínimo 5 (6.2.2) |
+| 4 | Cada característica con caso feliz y caso de rechazo o límite | Cumple | Verificado por característica con un script y revisión manual de los casos dudosos: las 43 tienen caso feliz y caso de rechazo o límite |
 | 5 | Valores frontera con `Esquema del escenario` | Cumple | Duración, jornada, plazo de 24 h, recordatorios, radio de sedes, ausencias |
 | 6 | Datos y mensajes concretos (literales, no "un monto") | Cumple | Mensajes de notificación y motivos de rechazo exactos |
 | 7 | Objetivos con indicador medible | No cumple | Los objetivos no tienen meta (por ejemplo, % de inasistencias o tiempo de reserva) |
-| 8 | Reglas de negocio escritas y confirmadas por el cliente | Parcial | R1–R26 documentadas en `src/entidades.py`; R7–R12 confirmadas, R13–R26 por confirmar |
+| 8 | Reglas de negocio escritas y confirmadas por el cliente | Parcial | R1–R36 documentadas en `src/entidades.py`; R7–R12 confirmadas, R13–R36 por confirmar |
 
 ### Verificación dentro de los pasos
 | # | Criterio | Estado | Evidencia |
 |---|---|---|---|
-| 9 | Los pasos de preparación (`Dado`) se autoverifican con `assert` | Cumple | 24 de 24 (23 directos y 1 que delega en un helper con `assert`) |
-| 10 | Los pasos de resultado verifican el efecto observable (agenda, estado, notificaciones), no solo el retorno | Parcial | Varios escenarios terminan en "la operación es aceptada" sin comprobar el efecto: festivo con citas canceladas, evento semanal sin choque, eliminar servicio o cerrar sede con citas canceladas, cambiar jornada con citas dentro |
+| 9 | Los pasos de preparación (`Dado`) se autoverifican con `assert` | Cumple | 35 de 35, todos con `assert` directo |
+| 10 | Los pasos de resultado verifican el efecto observable (agenda, estado, notificaciones), no solo el retorno | Cumple | Los escenarios que antes terminaban solo en "la operación es aceptada" ahora comprueban el efecto (jornada, días laborables, festivo, ausencias, eventos, sede cerrada, servicio eliminado, baja, servicios del especialista); solo los de permisos de 4.4 terminan en "aceptada", porque ahí aceptar es el efecto |
 | 11 | Escenarios independientes (mundo nuevo por escenario) | Cumple | `before_scenario` reinicia todo el contexto |
-| 12 | Las pruebas detectan errores (mutación) | Cumple | 27 de 27 mutantes atrapados; cubre las reglas clave, no todas |
+| 12 | Las pruebas detectan errores (mutación) | Cumple | Objetivo 2: 30 de 30 mutantes atrapados. Objetivos 1, 3–6: 71 mutantes; 2 sobrevivieron por falta de caso (horas de otro especialista, valor sin recortar) y se añadieron escenarios; los otros 2 provocan un error de ejecución, no un fallo. Cubre las reglas clave, no todas |
 
 ### Código y mantenimiento
 | # | Criterio | Estado | Evidencia |
 |---|---|---|---|
-| 13 | Pasos al estilo del ATM (`@step`, `step_impl`, tipado, docstring) y sin comentarios innecesarios | Cumple | 140 pasos; 1 comentario en `features/steps` |
-| 14 | Sin duplicación entre features | Parcial | Los 11 `.feature` repiten su `Antecedentes` (sede, servicios, especialistas) |
+| 13 | Pasos al estilo del ATM (`@step`, `step_impl`, tipado, docstring) y sin comentarios innecesarios | Cumple | 177 pasos, un archivo por feature con su mismo nombre, sin pasos sin uso ni comentarios |
+| 14 | Sin duplicación entre features | Parcial | Los 17 `.feature` repiten su `Antecedentes` (sede, servicios, especialistas) |
 | 15 | Ejecución reproducible | Parcial | Sin `requirements.txt` ni integración continua; se ejecutó con el entorno del ATM |
 
 ### Alcance de la verificación
@@ -150,37 +150,40 @@ Cada criterio se evalúa como **Cumple**, **Parcial** o **No cumple**. Medición
 | 16 | Se verifica contra el sistema real (base de datos, API o interfaz) | No cumple | Todo corre sobre el modelo en memoria de `src/entidades.py` |
 | 17 | Requisitos no funcionales de la visión (24/7, tiempo real, reservas simultáneas) | No cumple | No hay pruebas de concurrencia, disponibilidad ni rendimiento |
 
-**Resumen:** 9 cumplen, 5 son parciales y 3 no cumplen. Con 1 punto por "Cumple" y medio por "Parcial" son 11.5 de 17 (68 %).
+**Resumen:** 11 cumplen, 3 son parciales y 3 no cumplen. Con 1 punto por "Cumple" y medio por "Parcial" son 12.5 de 17 (74 %).
 
 ### Cómo cerrar las brechas
-1. Confirmar R13–R26 con el cliente (criterio 8).
+1. Confirmar R13–R36 con el cliente (criterio 8).
 2. Definir indicadores para cada objetivo (criterio 7).
-3. Añadir el efecto observable a los escenarios que terminan en "la operación es aceptada" (criterio 10).
-4. Mover el `Antecedentes` común a un paso único o a `environment.py` (criterio 14).
-5. Crear `requirements.txt` y un flujo de integración continua que ejecute `behave` y `trazabilidad.py --check` (criterio 15).
-6. Reservas simultáneas, 24/7 y la verificación contra un sistema real dependen de tener una implementación; hoy no existe (criterios 16 y 17).
+3. Mover el `Antecedentes` común a un paso único o a `environment.py` (criterio 14).
+4. Crear `requirements.txt` y un flujo de integración continua que ejecute `behave` y `trazabilidad.py --check` (criterio 15).
+5. Reservas simultáneas, 24/7 y la verificación contra un sistema real dependen de tener una implementación; hoy no existe (criterios 16 y 17).
 
 ## Supuestos adoptados (por confirmar)
-Las preguntas abiertas se resolvieron con supuestos que viven como reglas R1 a R26 en `src/entidades.py` y como comentarios en cada `.feature`:
-- Plazo para reprogramar, cancelar o cambiar la duración: 24 horas de anticipación (exactamente 24 h sí se permite).
+Las preguntas abiertas se resolvieron con supuestos que viven como reglas R1 a R36 en `src/entidades.py` y como comentarios en cada `.feature`:
+- Plazo para reprogramar, cancelar a pedido del cliente o cambiar la duración: 24 horas de anticipación (exactamente 24 h sí se permite). Si el salón cancela, no rige el plazo.
+- Toda modificación registra quién la hizo; las notas de una cita las puede agregar cualquier persona del personal (máximo 200 caracteres) y el cliente no las ve.
 - Recordatorio: 24 horas antes, solo al cliente, por correo, una vez por cita.
 - Una cita equivale a un solo servicio; la reserva se confirma de inmediato.
 - No hay pagos ni depósitos (fuera de alcance de esta versión).
+- Roles por sede: administrador (10 operaciones) y estilista (5: registrar y modificar citas, consultar agenda y disponibilidad, agregar notas); no hay rol de recepcionista; cada persona pertenece a una sede y no puede operar en otra; una sede no puede quedarse sin administrador.
+- Una sede cerrada no acepta citas ni aparece en el mapa; las preferencias del cliente registran quién las cargó y el contacto debe ser un correo válido.
+- Los reportes cuentan las citas por canal (presencial, telefónica) y separan las cancelaciones del cliente y las del salón.
 - Contexto geográfico: ciudades de ejemplo Zúrich y Ginebra; sin moneda, porque aún no hay precios.
 
 ## Pendientes
-- Reorientar de arriba hacia abajo: la visión, los objetivos, las capacidades y las características ya están dirigidos al personal, que registra las citas de los clientes. Se están rehaciendo los `.feature` y sus pasos objetivo por objetivo; los pendientes siguen congelados y `tools/trazabilidad.py` señala sus etiquetas antiguas como huecos.
+- Reorientar de arriba hacia abajo: la visión, los objetivos, las capacidades y las características ya están dirigidos al personal, que registra las citas de los clientes. Los seis objetivos están rehechos (17 features, 525 casos, todos en verde) y `tools/trazabilidad.py --check` no reporta huecos.
 
 | Objetivo | Estado de los `.feature` | Casos |
 |---|---|---|
 | 1. Registrar citas con disponibilidad real | Rehecho: `1.1_consulta_de_disponibilidad` y `1.2_registro_de_citas` | 73 |
-| 2. Mantener la agenda al día | Pendiente (versión anterior congelada en `3.1`, `3.2` y `4.1`) | — |
-| 3. Planificar el calendario laboral | Pendiente (versión anterior congelada en `4.2`) | — |
-| 4. Administrar sedes, servicios y personal | Pendiente (versión anterior congelada en `6.1` y `6.2`) | — |
-| 5. Conservar al cliente | Pendiente (versión anterior congelada en `5.1`) | — |
-| 6. Controlar la operación | Pendiente (versión anterior congelada en `6.3`) | — |
+| 2. Mantener la agenda al día | Rehecho: `2.1_modificacion_de_citas`, `2.2_notificaciones_y_recordatorios` y `2.3_consulta_de_la_agenda` | 100 |
+| 3. Planificar el calendario laboral | Rehecho: `3.1_jornada_y_dias_laborables`, `3.2_festivos_y_ausencias` y `3.3_descansos_y_eventos_recurrentes` | 106 |
+| 4. Administrar sedes, servicios y personal | Rehecho: `4.1_gestion_de_sedes`, `4.2_catalogo_de_servicios`, `4.3_gestion_del_personal` y `4.4_roles_y_permisos` | 150 |
+| 5. Conservar al cliente | Rehecho: `5.1_ficha_y_preferencias_del_cliente` y `5.2_historial_de_citas` | 44 |
+| 6. Controlar la operación | Rehecho: `6.1_reporte_de_citas`, `6.2_horas_trabajadas_del_personal` y `6.3_ubicacion_del_personal` | 52 |
 
 Los `.feature` de la versión orientada al cliente que ya fueron reemplazados están en `archivo/v1_orientada_al_cliente/`.
 - Varios servicios en una misma cita.
 - Pagos, depósitos y política de penalidad por cancelación tardía o inasistencia.
-- Roles y permisos más finos que "cliente / personal / administrador".
+- Aplicar los roles (administrador y estilista) a las operaciones sobre citas: hoy `Cadena.autorizar` los verifica por separado y solo las operaciones de administración exigen el rol.

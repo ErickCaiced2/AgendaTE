@@ -11,7 +11,7 @@ def before_scenario(context, scenario):
     context.consulta = None
     context.reserva = None
     context.rechazo = None
-    context.ultimas = {}      # última reserva aceptada por cliente
+    context.ultimas = {}
     context.mis_citas = None
     context.mensaje = None
     context.resultado = None

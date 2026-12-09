@@ -104,10 +104,10 @@ Característica: Administración del personal
   @6.2.1
   Escenario: Dar de baja a un especialista después de reasignar sus citas
     Dado que "Marta" reservó "Corte" con "Luis" el "2026-12-07" a las "10:00"
-    Y que se reasignó la última reserva de "Marta" a "Ana"
+    Y que se reasignó la cita de "Marta" a "Ana"
     Cuando se da de baja a "Luis"
     Entonces la operación es aceptada
-    Y la reserva de "Marta" queda asignada a "Ana"
+    Y la cita de "Marta" queda asignada a "Ana"
 
   @6.2.1
   Escenario: Rechazar la baja de un especialista que no existe
@@ -163,7 +163,7 @@ Característica: Administración del personal
   @6.2.2
   Escenario: Las citas canceladas no cuentan como horas atendidas
     Dado que "Marta" reservó "Tinte" con "Ana" el "2026-12-07" a las "10:00"
-    Y que "Marta" canceló su última reserva
+    Y que se canceló la cita de "Marta"
     Y que la fecha y hora actual es "2026-12-12" a las "09:00"
     Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
     Entonces el reporte de horas indica 0 cita(s), 0 horas atendidas y 45 horas programadas

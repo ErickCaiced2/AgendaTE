@@ -108,7 +108,7 @@ Característica: Ficha e historial del cliente
   @5.1.2
   Escenario: El historial incluye las citas canceladas
     Dado que "Marta" reservó "Corte" con "Ana" el "2026-12-05" a las "10:00"
-    Y que "Marta" canceló su última reserva
+    Y que se canceló la cita de "Marta"
     Y que la fecha y hora actual es "2026-12-10" a las "09:00"
     Cuando consulto el historial de "Marta"
     Entonces el sistema muestra el historial en este orden:
@@ -156,7 +156,7 @@ Característica: Ficha e historial del cliente
   @5.1.2
   Escenario: El personal ve las notas de las citas en el historial
     Dado que "Marta" reservó "Corte" con "Ana" el "2026-12-03" a las "10:00"
-    Y que "Ana" agregó la nota "Prefiere agua fría" a la última reserva de "Marta"
+    Y que "Ana" agregó la nota "Prefiere agua fría" a la cita de "Marta"
     Y que la fecha y hora actual es "2026-12-10" a las "09:00"
     Cuando consulto el historial de "Marta" como personal del salón
     Entonces el historial muestra la nota "Prefiere agua fría"
@@ -164,7 +164,7 @@ Característica: Ficha e historial del cliente
   @5.1.2
   Escenario: El cliente no ve las notas internas en su historial
     Dado que "Marta" reservó "Corte" con "Ana" el "2026-12-03" a las "10:00"
-    Y que "Ana" agregó la nota "Prefiere agua fría" a la última reserva de "Marta"
+    Y que "Ana" agregó la nota "Prefiere agua fría" a la cita de "Marta"
     Y que la fecha y hora actual es "2026-12-10" a las "09:00"
     Cuando consulto el historial de "Marta"
     Entonces el historial no muestra notas

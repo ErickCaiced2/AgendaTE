@@ -36,6 +36,10 @@ def dias(texto: str) -> frozenset:
     return frozenset(DIAS_SEMANA[d.strip()] for d in texto.split(","))
 
 
+def servicios(texto: str) -> frozenset:
+    return frozenset(s.strip() for s in texto.split(",") if s.strip())
+
+
 def ejecutar(context, operacion, *argumentos):
     """Ejecuta una operación y deja el resultado en context.resultado / context.rechazo."""
     context.resultado = context.rechazo = None

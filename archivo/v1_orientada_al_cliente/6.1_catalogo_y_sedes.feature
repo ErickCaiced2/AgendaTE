@@ -74,7 +74,7 @@ Característica: Catálogo de servicios y sedes
     Dado que "Marta" reservó "Corte" con "Ana" el "2026-12-07" a las "10:00"
     Cuando se cambia la duración del servicio "Corte" a 60 minutos
     Y "Pedro" intenta reservar "Corte" con "Ana" el "2026-12-07" a las "11:00"
-    Entonces la reserva de "Marta" queda el "2026-12-07" de "10:00" a "10:30"
+    Entonces la cita de "Marta" queda el "2026-12-07" de "10:00" a "10:30"
     Y la confirmación muestra:
       | campo  | valor |
       | inicio | 11:00 |
@@ -108,7 +108,7 @@ Característica: Catálogo de servicios y sedes
   @6.1.1
   Escenario: Eliminar un servicio cuyas citas fueron canceladas
     Dado que "Marta" reservó "Tinte" con "Ana" el "2026-12-07" a las "10:00"
-    Y que "Marta" canceló su última reserva
+    Y que se canceló la cita de "Marta"
     Cuando se elimina el servicio "Tinte"
     Entonces la operación es aceptada
 
@@ -177,7 +177,7 @@ Característica: Catálogo de servicios y sedes
   @6.1.2
   Escenario: Cerrar una sede cuyas citas fueron canceladas
     Dado que "Marta" reservó "Corte" con "Ana" el "2026-12-07" a las "10:00"
-    Y que "Marta" canceló su última reserva
+    Y que se canceló la cita de "Marta"
     Cuando se cierra la sede "Centro"
     Entonces la operación es aceptada
 

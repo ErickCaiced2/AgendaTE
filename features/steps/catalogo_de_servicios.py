@@ -2,9 +2,10 @@ import behave.runner
 from behave import *
 
 from features.utilidades import sede as _sede, ejecutar
+from src.entidades import ROL_ADMIN
 
 
-@step('se crea el servicio "{nombre}" de {minutos:d} minutos del tipo "{tipo}"')
+@step('creo el servicio "{nombre}" de {minutos:d} minutos del tipo "{tipo}"')
 def step_impl(context: behave.runner.Context, nombre: str, minutos: int, tipo: str):
     """
     :type context: behave.runner.Context
@@ -15,7 +16,7 @@ def step_impl(context: behave.runner.Context, nombre: str, minutos: int, tipo: s
     ejecutar(context, _sede(context).crear_servicio, context.rol, nombre, minutos, tipo)
 
 
-@step('se cambia la duración del servicio "{nombre}" a {minutos:d} minutos')
+@step('cambio la duración del servicio "{nombre}" a {minutos:d} minutos')
 def step_impl(context: behave.runner.Context, nombre: str, minutos: int):
     """
     :type context: behave.runner.Context
@@ -25,7 +26,18 @@ def step_impl(context: behave.runner.Context, nombre: str, minutos: int):
     ejecutar(context, _sede(context).modificar_duracion_servicio, context.rol, nombre, minutos)
 
 
-@step('se elimina el servicio "{nombre}"')
+@step('que se cambió la duración del servicio "{nombre}" a {minutos:d} minutos')
+def step_impl(context: behave.runner.Context, nombre: str, minutos: int):
+    """
+    :type context: behave.runner.Context
+    :type nombre: str
+    :type minutos: int
+    """
+    _sede(context).modificar_duracion_servicio(ROL_ADMIN, nombre, minutos)
+    assert _sede(context).servicios[nombre].duracion_min == minutos
+
+
+@step('elimino el servicio "{nombre}"')
 def step_impl(context: behave.runner.Context, nombre: str):
     """
     :type context: behave.runner.Context
@@ -45,6 +57,17 @@ def step_impl(context: behave.runner.Context, nombre: str, minutos: int, sede: s
     servicios = _sede(context, sede).servicios
     assert nombre in servicios, f"El servicio {nombre!r} no existe"
     assert servicios[nombre].duracion_min == minutos, f"Dura {servicios[nombre].duracion_min}"
+
+
+@step('el servicio "{nombre}" es del tipo "{tipo}" en la sede "{sede}"')
+def step_impl(context: behave.runner.Context, nombre: str, tipo: str, sede: str):
+    """
+    :type context: behave.runner.Context
+    :type nombre: str
+    :type tipo: str
+    :type sede: str
+    """
+    assert _sede(context, sede).servicios[nombre].tipo == tipo
 
 
 @step('el servicio "{nombre}" no existe en la sede "{sede}"')
@@ -67,52 +90,40 @@ def step_impl(context: behave.runner.Context, especialista: str, servicio: str):
     assert servicio not in _sede(context).especialistas[especialista].servicios
 
 
-@step('se crea la sede "{nombre}" en la ciudad "{ciudad}" en el punto ({x:g}, {y:g})')
-def step_impl(context: behave.runner.Context, nombre: str, ciudad: str, x: float, y: float):
+@step('busco servicios de tipo "{tipo}"')
+def step_impl(context: behave.runner.Context, tipo: str):
     """
     :type context: behave.runner.Context
-    :type nombre: str
+    :type tipo: str
+    """
+    context.resultados = context.cadena.buscar_servicios(tipo)
+    context.mensaje = context.resultados.mensaje
+
+
+@step('busco en la ciudad "{ciudad}" los servicios de tipo "{tipo}"')
+def step_impl(context: behave.runner.Context, ciudad: str, tipo: str):
+    """
+    :type context: behave.runner.Context
     :type ciudad: str
-    :type x: float
-    :type y: float
+    :type tipo: str
     """
-    sede = ejecutar(context, context.cadena.crear_sede, context.rol, nombre, ciudad, (x, y))
-    if sede is not None:
-        context.sedes[nombre] = sede
+    context.resultados = context.cadena.buscar_servicios(tipo, ciudad)
+    context.mensaje = context.resultados.mensaje
 
 
-@step('se crea la sede "{nombre}" sin ciudad')
-def step_impl(context: behave.runner.Context, nombre: str):
+@step('el sistema muestra los servicios en este orden:')
+def step_impl(context: behave.runner.Context):
     """
     :type context: behave.runner.Context
-    :type nombre: str
     """
-    ejecutar(context, context.cadena.crear_sede, context.rol, nombre, "  ")
+    esperado = [(f["sede"], f["servicio"], int(f["duracion_min"])) for f in context.table]
+    assert context.resultados.items == esperado, f"{context.resultados.items} != {esperado}"
 
 
-@step('se cierra la sede "{nombre}"')
-def step_impl(context: behave.runner.Context, nombre: str):
-    """
-    :type context: behave.runner.Context
-    :type nombre: str
-    """
-    ejecutar(context, context.cadena.cerrar_sede, context.rol, nombre)
-
-
-@step('la cadena tiene {cantidad:d} sede(s)')
+@step('el sistema encuentra {cantidad:d} servicio(s)')
 def step_impl(context: behave.runner.Context, cantidad: int):
     """
     :type context: behave.runner.Context
     :type cantidad: int
     """
-    assert len(context.cadena.sedes) == cantidad, list(context.cadena.sedes)
-
-
-@step('la sede "{nombre}" no tiene servicios ni especialistas')
-def step_impl(context: behave.runner.Context, nombre: str):
-    """
-    :type context: behave.runner.Context
-    :type nombre: str
-    """
-    sede = context.cadena.sedes[nombre]
-    assert not sede.servicios and not sede.especialistas
+    assert len(context.resultados.items) == cantidad, context.resultados.items

@@ -1,17 +1,13 @@
-from datetime import date, time
+from datetime import time
 
 import behave.runner
 from behave import *
 
-from features.utilidades import sede as _sede, ejecutar, ultima
+from features.utilidades import sede as _sede, ejecutar, servicios as _servicios
 from src.entidades import ROL_ADMIN
 
 
-def _servicios(texto: str) -> frozenset:
-    return frozenset(s.strip() for s in texto.split(","))
-
-
-@step('se da de alta a "{nombre}" con los servicios "{servicios}" de "{entrada}" a "{salida}"')
+@step('doy de alta a "{nombre}" con los servicios "{servicios}" de "{entrada}" a "{salida}"')
 def step_impl(context: behave.runner.Context, nombre: str, servicios: str, entrada: str, salida: str):
     """
     :type context: behave.runner.Context
@@ -38,19 +34,7 @@ def step_impl(context: behave.runner.Context, nombre: str, servicios: str, entra
     assert nombre in _sede(context).especialistas
 
 
-@step('se cambia la jornada de "{nombre}" de "{entrada}" a "{salida}"')
-def step_impl(context: behave.runner.Context, nombre: str, entrada: str, salida: str):
-    """
-    :type context: behave.runner.Context
-    :type nombre: str
-    :type entrada: str
-    :type salida: str
-    """
-    ejecutar(context, _sede(context).modificar_jornada, context.rol, nombre,
-             time.fromisoformat(entrada), time.fromisoformat(salida))
-
-
-@step('se da de baja a "{nombre}"')
+@step('doy de baja a "{nombre}"')
 def step_impl(context: behave.runner.Context, nombre: str):
     """
     :type context: behave.runner.Context
@@ -59,16 +43,14 @@ def step_impl(context: behave.runner.Context, nombre: str):
     ejecutar(context, _sede(context).baja_especialista, context.rol, nombre)
 
 
-@step('que se reasignó la última reserva de "{titular}" a "{nuevo}"')
-def step_impl(context: behave.runner.Context, titular: str, nuevo: str):
+@step('asigno a "{nombre}" los servicios "{servicios}"')
+def step_impl(context: behave.runner.Context, nombre: str, servicios: str):
     """
     :type context: behave.runner.Context
-    :type titular: str
-    :type nuevo: str
+    :type nombre: str
+    :type servicios: str
     """
-    cita = ultima(context, titular)
-    _sede(context).reasignar(cita.codigo, nuevo)
-    assert cita.especialista == nuevo
+    ejecutar(context, _sede(context).asignar_servicios, context.rol, nombre, _servicios(servicios))
 
 
 @step('"{nombre}" ofrece "{servicios}" de "{entrada}" a "{salida}"')
@@ -83,6 +65,17 @@ def step_impl(context: behave.runner.Context, nombre: str, servicios: str, entra
     esp = _sede(context).especialistas[nombre]
     assert esp.servicios == _servicios(servicios), esp.servicios
     assert (esp.entrada, esp.salida) == (time.fromisoformat(entrada), time.fromisoformat(salida))
+
+
+@step('"{nombre}" ofrece los servicios "{servicios}"')
+def step_impl(context: behave.runner.Context, nombre: str, servicios: str):
+    """
+    :type context: behave.runner.Context
+    :type nombre: str
+    :type servicios: str
+    """
+    esp = _sede(context).especialistas[nombre]
+    assert esp.servicios == _servicios(servicios), esp.servicios
 
 
 @step('"{nombre}" forma parte del personal')
@@ -110,38 +103,56 @@ def step_impl(context: behave.runner.Context, nombres: str, servicio: str):
     :type nombres: str
     :type servicio: str
     """
-    assert ", ".join(_sede(context).especialistas_para(servicio)) == nombres
+    assert ", ".join(_sede(context).especialistas_para(servicio)) == nombres, \
+        _sede(context).especialistas_para(servicio)
 
 
-@step('consulto las horas trabajadas de "{especialista}" del "{desde}" al "{hasta}"')
-def step_impl(context: behave.runner.Context, especialista: str, desde: str, hasta: str):
+@step('el sistema no lista especialistas para "{servicio}"')
+def step_impl(context: behave.runner.Context, servicio: str):
     """
     :type context: behave.runner.Context
-    :type especialista: str
-    :type desde: str
-    :type hasta: str
+    :type servicio: str
     """
-    ejecutar(context, _sede(context).horas_trabajadas, context.rol, especialista,
-             date.fromisoformat(desde), date.fromisoformat(hasta))
+    assert _sede(context).especialistas_para(servicio) == []
 
 
-@step('el reporte de horas indica {citas:d} cita(s), {atendidas:g} horas atendidas y {programadas:g} horas programadas')
-def step_impl(context: behave.runner.Context, citas: int, atendidas: float, programadas: float):
+@step('que se dio de baja a "{nombre}"')
+def step_impl(context: behave.runner.Context, nombre: str):
     """
     :type context: behave.runner.Context
-    :type citas: int
-    :type atendidas: float
-    :type programadas: float
+    :type nombre: str
     """
-    horas = context.resultado
-    assert horas is not None, f"Rechazada: {context.rechazo}"
-    assert (horas.citas, horas.atendidas, horas.programadas) == (citas, atendidas, programadas), horas
+    _sede(context).baja_especialista(ROL_ADMIN, nombre)
+    assert nombre not in _sede(context).especialistas
 
 
-@step('la ocupación es {ocupacion:g}%')
-def step_impl(context: behave.runner.Context, ocupacion: float):
+@step('que se asignó a "{nombre}" los servicios "{servicios}"')
+def step_impl(context: behave.runner.Context, nombre: str, servicios: str):
     """
     :type context: behave.runner.Context
-    :type ocupacion: float
+    :type nombre: str
+    :type servicios: str
     """
-    assert context.resultado.ocupacion == ocupacion, context.resultado.ocupacion
+    _sede(context).asignar_servicios(ROL_ADMIN, nombre, _servicios(servicios))
+    assert _sede(context).especialistas[nombre].servicios == _servicios(servicios)
+
+
+@step('doy de alta a "{nombre}" sin servicios de "{entrada}" a "{salida}"')
+def step_impl(context: behave.runner.Context, nombre: str, entrada: str, salida: str):
+    """
+    :type context: behave.runner.Context
+    :type nombre: str
+    :type entrada: str
+    :type salida: str
+    """
+    ejecutar(context, _sede(context).alta_especialista, context.rol, nombre, frozenset(),
+             time.fromisoformat(entrada), time.fromisoformat(salida))
+
+
+@step('dejo a "{nombre}" sin servicios')
+def step_impl(context: behave.runner.Context, nombre: str):
+    """
+    :type context: behave.runner.Context
+    :type nombre: str
+    """
+    ejecutar(context, _sede(context).asignar_servicios, context.rol, nombre, frozenset())

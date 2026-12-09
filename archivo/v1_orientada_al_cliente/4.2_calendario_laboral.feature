@@ -80,7 +80,7 @@ Característica: Calendario laboral
   @4.2.1
   Escenario: Declarar festivo un día cuyas citas fueron canceladas
     Dado que "Marta" reservó "Corte" con "Ana" el "2026-12-25" a las "10:00"
-    Y que "Marta" canceló su última reserva
+    Y que se canceló la cita de "Marta"
     Cuando se declara festivo el "2026-12-25"
     Entonces la operación es aceptada
 

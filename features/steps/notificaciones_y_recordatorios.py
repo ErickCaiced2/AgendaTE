@@ -64,3 +64,16 @@ def step_impl(context: behave.runner.Context, cantidad: int):
     :type cantidad: int
     """
     assert context.enviados == cantidad, f"Enviados: {context.enviados}, esperados: {cantidad}"
+
+
+@step('la notificación de "{tipo}" a "{destinatario}" se envía por "{canal}"')
+def step_impl(context: behave.runner.Context, tipo: str, destinatario: str, canal: str):
+    """
+    :type context: behave.runner.Context
+    :type tipo: str
+    :type destinatario: str
+    :type canal: str
+    """
+    recibidas = [n for n in _sede(context).notificaciones_de(destinatario) if n.tipo == tipo]
+    assert recibidas, f"{destinatario} no recibió ninguna notificación de {tipo!r}"
+    assert recibidas[-1].canal == canal, recibidas[-1].canal

@@ -41,7 +41,7 @@ Característica: Reportes de gestión
     Y que "Pedro" reservó "Corte" con "Ana" el "2026-12-08" a las "11:00"
     Y que "Lucía" reservó "Corte" con "Luis" el "2026-12-09" a las "10:00"
     Y que "Mario" reservó "Corte" con "Luis" el "2026-12-10" a las "10:00"
-    Y que "Mario" canceló su última reserva
+    Y que se canceló la cita de "Mario"
     Cuando consulto el reporte de citas del "2026-12-07" al "2026-12-11"
     Entonces el reporte indica 4 cita(s): 3 confirmada(s) y 1 cancelada(s)
     Y la tasa de cancelación es 25%
@@ -83,7 +83,7 @@ Característica: Reportes de gestión
     Dado que "Marta" reservó "Corte" con "Ana" el "2026-12-07" a las "10:00"
     Y que "Pedro" reservó "Corte" con "Ana" el "2026-12-07" a las "11:00"
     Y que "Lucía" reservó "Corte" con "Ana" el "2026-12-07" a las "12:00"
-    Y que "Lucía" canceló su última reserva
+    Y que se canceló la cita de "Lucía"
     Cuando consulto el reporte de citas del "2026-12-07" al "2026-12-07"
     Entonces la tasa de cancelación es 33.3%
 
@@ -96,7 +96,7 @@ Característica: Reportes de gestión
   @6.3.1
   Escenario: Las citas canceladas no cuentan por servicio ni por especialista
     Dado que "Marta" reservó "Tinte" con "Ana" el "2026-12-07" a las "10:00"
-    Y que "Marta" canceló su última reserva
+    Y que se canceló la cita de "Marta"
     Y que "Pedro" reservó "Corte" con "Luis" el "2026-12-07" a las "10:00"
     Cuando consulto el reporte de citas del "2026-12-07" al "2026-12-07"
     Entonces el reporte por servicio es:

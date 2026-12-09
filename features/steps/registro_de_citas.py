@@ -31,6 +31,24 @@ def step_impl(context: behave.runner.Context, cliente: str, servicio: str, espec
     assert cita in sede.citas_de(especialista, cita.inicio.date())
 
 
+@step('que registré una cita {canal} para "{cliente}" de "{servicio}" con "{especialista}" el "{fecha}" a las "{hora}"')
+def step_impl(context: behave.runner.Context, canal: str, cliente: str, servicio: str, especialista: str, fecha: str, hora: str):
+    """
+    :type context: behave.runner.Context
+    :type canal: str
+    :type cliente: str
+    :type servicio: str
+    :type especialista: str
+    :type fecha: str
+    :type hora: str
+    """
+    sede = _sede(context)
+    cita = sede.reservar(cliente, especialista, servicio, _inicio(fecha, hora), canal, context.personal)
+    context.ultimas[cliente] = cita
+    assert cita in sede.citas_de(especialista, cita.inicio.date())
+    assert sede.comprobante(cita)["canal"] == canal
+
+
 @step('que "{cliente}" intentó registrar una cita de "{servicio}" con "{especialista}" el "{fecha}" a las "{hora}"')
 def step_impl(context: behave.runner.Context, cliente: str, servicio: str, especialista: str, fecha: str, hora: str):
     """
@@ -148,3 +166,40 @@ def step_impl(context: behave.runner.Context, cliente: str, fecha: str, hora: st
     cita = context.resultado
     assert cita is not None, f"Rechazada: {context.rechazo}"
     assert (cita.cliente, cita.inicio) == (cliente, _inicio(fecha, hora)), cita
+
+
+@step('la cita de las "{hora}" de "{especialista}" el "{fecha}" pertenece a "{cliente}"')
+def step_impl(context: behave.runner.Context, hora: str, especialista: str, fecha: str, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type hora: str
+    :type especialista: str
+    :type fecha: str
+    :type cliente: str
+    """
+    inicio = _inicio(fecha, hora)
+    citas = [c for c in _sede(context).citas_de(especialista, inicio.date())
+             if c.inicio == inicio]
+    assert len(citas) == 1, f"Citas a esa hora: {len(citas)}"
+    assert citas[0].cliente == cliente, f"Pertenece a {citas[0].cliente!r}"
+
+
+@step('la cita queda asignada a "{especialista}"')
+def step_impl(context: behave.runner.Context, especialista: str):
+    """
+    :type context: behave.runner.Context
+    :type especialista: str
+    """
+    assert context.reserva is not None, f"Rechazada: {context.rechazo}"
+    assert context.reserva.especialista == especialista, \
+        f"Asignada a {context.reserva.especialista!r}, se esperaba {especialista!r}"
+    assert context.reserva in _sede(context).citas_de(
+        especialista, context.reserva.inicio.date())
+
+
+@step('no se genera ningún código de reserva')
+def step_impl(context: behave.runner.Context):
+    """
+    :type context: behave.runner.Context
+    """
+    assert context.reserva is None, f"Se generó {context.reserva.codigo}"
