@@ -16,7 +16,7 @@ FEATURES = RAIZ / "features"
 
 
 def leer_proyecto():
-    objetivos, capacidades, caracteristicas = {}, {}, {}
+    objetivos, capacidades, caracteristicas, reglas = {}, {}, {}, {}
     seccion = None
     for linea in PROYECTO.read_text(encoding="utf-8").splitlines():
         if linea.startswith("## "):
@@ -28,8 +28,10 @@ def leer_proyecto():
         elif seccion == "Capacidades" and (m := re.match(r"^(\d+\.\d+)\.\s+(.*)", texto)):
             capacidades[m.group(1)] = m.group(2)
         elif seccion == "Características" and (m := re.match(r"^(\d+\.\d+\.\d+)\.\s+(.*)", texto)):
-            caracteristicas[m.group(1)] = m.group(2)
-    return objetivos, capacidades, caracteristicas
+            caracteristicas[m.group(1)] = re.sub(r"\s*\[[^\]]*\]$", "", m.group(2))
+        elif seccion == "Características" and (m := re.match(r"^- \*\*(RN-\d+)\.\*\*\s+(.*)", texto)):
+            reglas[m.group(1)] = m.group(2)
+    return objetivos, capacidades, caracteristicas, reglas
 
 
 def leer_features():
@@ -59,7 +61,7 @@ def leer_features():
                 if en_ejemplos:
                     cerrar_ejemplos()
                 en_ejemplos = False
-                actual = [e[1:] for e in etiquetas if re.fullmatch(r"@\d+\.\d+\.\d+", e)]
+                actual = [e[1:] for e in etiquetas if re.fullmatch(r"@(\d+\.\d+\.\d+|RN-\d+)", e)]
                 if not actual:
                     sin_etiqueta.append(t)
                 if t.startswith("Escenario:"):
@@ -79,7 +81,7 @@ def leer_features():
 
 
 def main():
-    objetivos, capacidades, caracteristicas = leer_proyecto()
+    objetivos, capacidades, caracteristicas, reglas = leer_proyecto()
     features = leer_features()
     casos_por_caracteristica = defaultdict(int)
     archivo_por_capacidad = {}
@@ -94,6 +96,11 @@ def main():
         elif objetivo and not capacidad.startswith(objetivo + "."):
             problemas.append(f"{archivo}: la capacidad {capacidad} no pertenece al objetivo {objetivo}")
         for car, n in casos.items():
+            if car.startswith("RN-"):
+                if car not in reglas:
+                    problemas.append(f"{archivo}: regla {car} no existe en Proyecto.md")
+                casos_por_caracteristica[car] += n
+                continue
             if car not in caracteristicas:
                 problemas.append(f"{archivo}: característica {car} no existe en Proyecto.md")
             elif not car.startswith(capacidad + "."):
@@ -105,6 +112,9 @@ def main():
     for car in caracteristicas:
         if casos_por_caracteristica[car] == 0:
             problemas.append(f"Característica {car} ({caracteristicas[car]}) sin escenarios")
+    for rn in reglas:
+        if casos_por_caracteristica[rn] == 0:
+            problemas.append(f"Regla {rn} ({reglas[rn]}) sin escenarios")
     for cap in capacidades:
         if cap not in archivo_por_capacidad:
             problemas.append(f"Capacidad {cap} ({capacidades[cap]}) sin archivo .feature")
@@ -126,6 +136,9 @@ def main():
         lineas.append(
             f"| {obj} | {cap} {capacidades.get(cap, '?')} | {car} {nombre} | "
             f"{casos_por_caracteristica[car]} | {archivo_por_capacidad.get(cap, '—')} |")
+    if reglas:
+        lineas += ["", "## Reglas de negocio transversales", "", "| Regla | Casos |", "|---|---:|"]
+        lineas += [f"| {rn} {nombre} | {casos_por_caracteristica[rn]} |" for rn, nombre in reglas.items()]
     lineas += ["", "## Verificación", ""]
     lineas += [f"- {p}" for p in problemas] if problemas else ["Sin huecos: toda característica tiene escenarios y todas las etiquetas son coherentes."]
     SALIDA.write_text("\n".join(lineas) + "\n", encoding="utf-8")

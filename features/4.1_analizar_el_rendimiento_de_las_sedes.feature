@@ -1,6 +1,6 @@
 # language: es
 @objetivo-4 @capacidad-4.1
-Característica: Reportes por sede
+Característica: Analizar el rendimiento de las sedes
   Como administrador de la cadena
   Quiero obtener el reporte de citas y las horas del personal
   Para ver cuánto rinde cada sede sin estar en ella
@@ -124,8 +124,7 @@ Característica: Reportes por sede
       Cuando consulto el reporte de citas del "2026-12-07" al "2026-12-11"
       Entonces la operación es rechazada por "Acceso denegado"
 
-    # 4.1.2. Calcular la tasa de cancelación
-    @4.1.2
+    @4.1.1
     Escenario: Calcular la tasa de cancelación
       Dado que "Marta" tiene registrada una cita de "Tinte" con "Ana" el "2026-12-07" a las "10:00"
       Y que "Pedro" tiene registrada una cita de "Corte" con "Ana" el "2026-12-08" a las "11:00"
@@ -135,7 +134,7 @@ Característica: Reportes por sede
       Cuando consulto el reporte de citas del "2026-12-07" al "2026-12-11"
       Entonces la tasa de cancelación es 25%
 
-    @4.1.2
+    @4.1.1
     Escenario: Redondear la tasa de cancelación a un decimal
       Dado que "Marta" tiene registrada una cita de "Corte" con "Ana" el "2026-12-07" a las "10:00"
       Y que "Pedro" tiene registrada una cita de "Corte" con "Ana" el "2026-12-07" a las "11:00"
@@ -144,20 +143,20 @@ Característica: Reportes por sede
       Cuando consulto el reporte de citas del "2026-12-07" al "2026-12-07"
       Entonces la tasa de cancelación es 33.3%
 
-    @4.1.2
+    @4.1.1
     Escenario: Sin cancelaciones la tasa es cero
       Dado que "Marta" tiene registrada una cita de "Corte" con "Ana" el "2026-12-07" a las "10:00"
       Cuando consulto el reporte de citas del "2026-12-07" al "2026-12-07"
       Entonces la tasa de cancelación es 0%
 
-    @4.1.2
+    @4.1.1
     Escenario: Si todas las citas se cancelan la tasa es del cien por ciento
       Dado que "Marta" tiene registrada una cita de "Corte" con "Ana" el "2026-12-07" a las "10:00"
       Y que se canceló la cita de "Marta"
       Cuando consulto el reporte de citas del "2026-12-07" al "2026-12-07"
       Entonces la tasa de cancelación es 100%
 
-    @4.1.2
+    @4.1.1
     Escenario: La tasa separa las cancelaciones del cliente y las del salón
       Dado que "Marta" tiene registrada una cita de "Corte" con "Ana" el "2026-12-07" a las "10:00"
       Y que "Pedro" tiene registrada una cita de "Corte" con "Ana" el "2026-12-07" a las "11:00"
@@ -171,7 +170,7 @@ Característica: Reportes por sede
         | salón   | 1     |
       Y la tasa de cancelación es 66.7%
 
-    @4.1.2
+    @4.1.1
     Escenario: Una cita reprogramada no cuenta como cancelada
       Dado que "Marta" tiene registrada una cita de "Corte" con "Ana" el "2026-12-07" a las "10:00"
       Y que se reprogramó la cita de "Marta" para el "2026-12-08" a las "10:00"
@@ -201,8 +200,8 @@ Característica: Reportes por sede
       Y que la fecha y hora actual es "2026-12-02" a las "09:00"
       Y que soy un administrador
 
-    # 4.1.3. Calcular las horas programadas y atendidas
-    @4.1.3
+    # 4.1.2. Calcular las horas trabajadas del personal
+    @4.1.2
     Escenario: Horas de una semana
       Dado que "Marta" tiene registrada una cita de "Tinte" con "Ana" el "2026-12-07" a las "10:00"
       Y que "Pedro" tiene registrada una cita de "Corte" con "Ana" el "2026-12-07" a las "14:00"
@@ -211,7 +210,7 @@ Característica: Reportes por sede
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
       Entonces el reporte de horas indica 3 cita(s), 2.5 horas atendidas y 45 horas programadas
 
-    @4.1.3
+    @4.1.2
     Escenario: Un festivo reduce las horas programadas
       Dado que el "2026-12-10" es día festivo en la sede "Centro"
       Y que "Marta" tiene registrada una cita de "Tinte" con "Ana" el "2026-12-07" a las "10:00"
@@ -219,7 +218,7 @@ Característica: Reportes por sede
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
       Entonces el reporte de horas indica 1 cita(s), 1.5 horas atendidas y 36 horas programadas
 
-    @4.1.3
+    @4.1.2
     Escenario: Una ausencia reduce las horas programadas
       Dado que "Ana" tiene una ausencia del "2026-12-09" al "2026-12-10"
       Y que "Marta" tiene registrada una cita de "Tinte" con "Ana" el "2026-12-07" a las "10:00"
@@ -227,21 +226,21 @@ Característica: Reportes por sede
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
       Entonces el reporte de horas indica 1 cita(s), 1.5 horas atendidas y 27 horas programadas
 
-    @4.1.3
+    @4.1.2
     Escenario: Los días no laborables no suman horas programadas
       Dado que "Ana" trabaja los días "lunes a viernes"
       Y que la fecha y hora actual es "2026-12-14" a las "09:00"
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-13"
       Entonces el reporte de horas indica 0 cita(s), 0 horas atendidas y 45 horas programadas
 
-    @4.1.3
+    @4.1.2
     Escenario: La jornada definida cambia las horas programadas
       Dado que "Ana" tiene la jornada de "10:00" a "16:00"
       Y que la fecha y hora actual es "2026-12-12" a las "09:00"
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
       Entonces el reporte de horas indica 0 cita(s), 0 horas atendidas y 30 horas programadas
 
-    @4.1.3
+    @4.1.2
     Escenario: Las citas canceladas no cuentan como horas atendidas
       Dado que "Marta" tiene registrada una cita de "Tinte" con "Ana" el "2026-12-07" a las "10:00"
       Y que se canceló la cita de "Marta"
@@ -249,7 +248,7 @@ Característica: Reportes por sede
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
       Entonces el reporte de horas indica 0 cita(s), 0 horas atendidas y 45 horas programadas
 
-    @4.1.3
+    @4.1.2
     Esquema del escenario: Una cita del 2026-12-07 de 10:00 a 11:30 cuenta como atendida al terminar
       Dado que "Marta" tiene registrada una cita de "Tinte" con "Ana" el "2026-12-07" a las "10:00"
       Y que la fecha y hora actual es "2026-12-07" a las "<hora>"
@@ -262,21 +261,21 @@ Característica: Reportes por sede
         | 11:29 | 0     | 0         |
         | 11:30 | 1     | 1.5       |
 
-    @4.1.3
+    @4.1.2
     Escenario: Las citas fuera del rango no cuentan
       Dado que "Marta" tiene registrada una cita de "Corte" con "Ana" el "2026-12-14" a las "10:00"
       Y que la fecha y hora actual es "2026-12-20" a las "09:00"
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
       Entonces el reporte de horas indica 0 cita(s), 0 horas atendidas y 45 horas programadas
 
-    @4.1.3
+    @4.1.2
     Escenario: Las horas se calculan por cada especialista
       Dado que "Marta" tiene registrada una cita de "Corte" con "Luis" el "2026-12-07" a las "10:00"
       Y que la fecha y hora actual es "2026-12-12" a las "09:00"
       Cuando consulto las horas trabajadas de "Luis" del "2026-12-07" al "2026-12-11"
       Entonces el reporte de horas indica 1 cita(s), 0.5 horas atendidas y 20 horas programadas
 
-    @4.1.3
+    @4.1.2
     Escenario: Las citas de otros especialistas no suman horas
       Dado que "Marta" tiene registrada una cita de "Corte" con "Luis" el "2026-12-07" a las "10:00"
       Y que "Pedro" tiene registrada una cita de "Tinte" con "Ana" el "2026-12-07" a las "10:00"
@@ -284,24 +283,23 @@ Característica: Reportes por sede
       Cuando consulto las horas trabajadas de "Luis" del "2026-12-07" al "2026-12-11"
       Entonces el reporte de horas indica 1 cita(s), 0.5 horas atendidas y 20 horas programadas
 
-    @4.1.3
+    @4.1.2
     Escenario: Rechazar un rango de fechas invertido
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-11" al "2026-12-07"
       Entonces la operación es rechazada por "Rango de fechas inválido"
 
-    @4.1.3
+    @4.1.2
     Escenario: Rechazar las horas de un especialista que no existe
       Cuando consulto las horas trabajadas de "Eva" del "2026-12-07" al "2026-12-11"
       Entonces la operación es rechazada por "El especialista no existe"
 
-    @4.1.3
+    @4.1.2
     Escenario: Rechazar consultar las horas sin ser administrador
       Dado que no soy un administrador
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
       Entonces la operación es rechazada por "Acceso denegado"
 
-    # 4.1.4. Calcular la ocupación de un especialista
-    @4.1.4
+    @4.1.2
     Escenario: Ocupación de una semana
       Dado que "Marta" tiene registrada una cita de "Tinte" con "Ana" el "2026-12-07" a las "10:00"
       Y que "Pedro" tiene registrada una cita de "Corte" con "Ana" el "2026-12-07" a las "14:00"
@@ -310,7 +308,7 @@ Característica: Reportes por sede
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
       Entonces la ocupación es 5.6%
 
-    @4.1.4
+    @4.1.2
     Escenario: Un festivo aumenta la ocupación
       Dado que el "2026-12-10" es día festivo en la sede "Centro"
       Y que "Marta" tiene registrada una cita de "Tinte" con "Ana" el "2026-12-07" a las "10:00"
@@ -320,13 +318,13 @@ Característica: Reportes por sede
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
       Entonces la ocupación es 6.9%
 
-    @4.1.4
+    @4.1.2
     Escenario: Sin citas atendidas la ocupación es cero
       Dado que la fecha y hora actual es "2026-12-14" a las "09:00"
       Cuando consulto las horas trabajadas de "Ana" del "2026-12-07" al "2026-12-11"
       Entonces la ocupación es 0%
 
-    @4.1.4
+    @4.1.2
     Escenario: Sin horas programadas la ocupación es cero
       Dado que "Ana" tiene una ausencia del "2026-12-07" al "2026-12-11"
       Y que la fecha y hora actual es "2026-12-14" a las "09:00"
@@ -334,7 +332,7 @@ Característica: Reportes por sede
       Entonces el reporte de horas indica 0 cita(s), 0 horas atendidas y 0 horas programadas
       Y la ocupación es 0%
 
-    @4.1.4
+    @4.1.2
     Escenario: Ocupación completa de un día
       Dado que "Marta" tiene registrada una cita de "Corte" con "Luis" el "2026-12-07" a las "09:00"
       Y que "Pedro" tiene registrada una cita de "Corte" con "Luis" el "2026-12-07" a las "09:30"

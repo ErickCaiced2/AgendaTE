@@ -1,6 +1,6 @@
 # language: es
 @objetivo-3 @capacidad-3.1
-Característica: Ficha del cliente
+Característica: Gestionar preferencias del cliente
   Como personal del salón
   Quiero registrar las preferencias del cliente y consultar su ficha e historial
   Para atenderlo en cualquier sede conociendo sus alergias y gustos
@@ -26,7 +26,7 @@ Característica: Ficha del cliente
       Y que la fecha y hora actual es "2026-12-02" a las "09:00"
       Y que soy el personal "Rosa"
 
-    # 3.1.1. Registrar preferencias del cliente
+    # 3.1.1. Registrar las preferencias del cliente
     @3.1.1
     Escenario: Registrar el especialista favorito
       Cuando registro la preferencia "especialista favorito" de "Marta" con el valor "Luis"
@@ -198,7 +198,7 @@ Característica: Ficha del cliente
       Y que la fecha y hora actual es "2026-12-02" a las "09:00"
       Y que soy el personal "Rosa"
 
-    # 3.1.3. Consultar el historial de citas de un cliente
+    # 3.1.3. Consultar el historial de citas del cliente
     @3.1.3
     Escenario: Ver las citas realizadas de la más reciente a la más antigua
       Dado que "Marta" tiene registrada una cita de "Corte" con "Ana" el "2026-12-03" a las "10:00"

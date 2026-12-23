@@ -3,7 +3,7 @@ from behave import *
 
 from datetime import date, time, timedelta
 
-from features.utilidades import inicio as _inicio, sede as _sede, ejecutar, intentar_reserva
+from features.utilidades import inicio as _inicio, sede as _sede, ejecutar, intentar_reserva, ultima, instantanea
 from src.entidades import Alternativa, Especialista, Sede, Servicio
 
 
@@ -478,3 +478,404 @@ def step_impl(context: behave.runner.Context):
     :type context: behave.runner.Context
     """
     assert context.reserva is None, f"Se generó {context.reserva.codigo}"
+
+
+@step('que se canceló la cita de "{cliente}"')
+def step_impl(context: behave.runner.Context, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    """
+    cita = ultima(context, cliente)
+    _sede(context).cancelar(cita.codigo, context.personal)
+    assert cita.estado == "cancelada"
+
+
+@step('que se reprogramó la cita de "{cliente}" para el "{fecha}" a las "{hora}"')
+def step_impl(context: behave.runner.Context, cliente: str, fecha: str, hora: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type fecha: str
+    :type hora: str
+    """
+    cita = ultima(context, cliente)
+    _sede(context).reprogramar(cita.codigo, _inicio(fecha, hora), context.personal)
+    assert cita.inicio == _inicio(fecha, hora)
+
+
+@step('que se reasignó la cita de "{cliente}" a "{nuevo}"')
+def step_impl(context: behave.runner.Context, cliente: str, nuevo: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type nuevo: str
+    """
+    cita = ultima(context, cliente)
+    _sede(context).reasignar(cita.codigo, nuevo, context.personal)
+    assert cita.especialista == nuevo
+
+
+@step('reprogramo la cita de "{cliente}" para el "{fecha}" a las "{hora}"')
+def step_impl(context: behave.runner.Context, cliente: str, fecha: str, hora: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type fecha: str
+    :type hora: str
+    """
+    cita = ultima(context, cliente)
+    instantanea(context, cita)
+    ejecutar(context, _sede(context).reprogramar, cita.codigo, _inicio(fecha, hora), context.personal)
+
+
+@step('cancelo la cita de "{cliente}" a pedido del {origen}')
+def step_impl(context: behave.runner.Context, cliente: str, origen: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type origen: str
+    """
+    cita = ultima(context, cliente)
+    instantanea(context, cita)
+    ejecutar(context, _sede(context).cancelar, cita.codigo, context.personal, origen)
+
+
+@step('cancelo la cita con código "{codigo}"')
+def step_impl(context: behave.runner.Context, codigo: str):
+    """
+    :type context: behave.runner.Context
+    :type codigo: str
+    """
+    ejecutar(context, _sede(context).cancelar, codigo, context.personal)
+
+
+@step('cambio la duración de la cita de "{cliente}" a {minutos:d} minutos')
+def step_impl(context: behave.runner.Context, cliente: str, minutos: int):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type minutos: int
+    """
+    cita = ultima(context, cliente)
+    instantanea(context, cita)
+    ejecutar(context, _sede(context).cambiar_duracion, cita.codigo, minutos, context.personal)
+
+
+@step('cambio la duración de la cita con código "{codigo}" a {minutos:d} minutos')
+def step_impl(context: behave.runner.Context, codigo: str, minutos: int):
+    """
+    :type context: behave.runner.Context
+    :type codigo: str
+    :type minutos: int
+    """
+    ejecutar(context, _sede(context).cambiar_duracion, codigo, minutos, context.personal)
+
+
+@step('reasigno la cita de "{cliente}" a "{nuevo}"')
+def step_impl(context: behave.runner.Context, cliente: str, nuevo: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type nuevo: str
+    """
+    cita = ultima(context, cliente)
+    instantanea(context, cita)
+    ejecutar(context, _sede(context).reasignar, cita.codigo, nuevo, context.personal)
+
+
+@step('reasigno la cita con código "{codigo}" a "{nuevo}"')
+def step_impl(context: behave.runner.Context, codigo: str, nuevo: str):
+    """
+    :type context: behave.runner.Context
+    :type codigo: str
+    :type nuevo: str
+    """
+    ejecutar(context, _sede(context).reasignar, codigo, nuevo, context.personal)
+
+
+@step('la operación es aceptada')
+def step_impl(context: behave.runner.Context):
+    """
+    :type context: behave.runner.Context
+    """
+    assert context.rechazo is None, f"Rechazada: {context.rechazo}"
+
+
+@step('la operación es rechazada por "{motivo}"')
+def step_impl(context: behave.runner.Context, motivo: str):
+    """
+    :type context: behave.runner.Context
+    :type motivo: str
+    """
+    assert context.rechazo is not None, "La operación fue aceptada"
+    assert context.rechazo == motivo, f"Motivo {context.rechazo!r} != {motivo!r}"
+
+
+@step('la operación es "{resultado}"')
+def step_impl(context: behave.runner.Context, resultado: str):
+    """
+    :type context: behave.runner.Context
+    :type resultado: str
+    """
+    assert resultado in ("aceptada", "rechazada"), resultado
+    assert (context.rechazo is None) == (resultado == "aceptada"), \
+        f"Resultado real: rechazo={context.rechazo!r}"
+
+
+@step('la cita de "{cliente}" queda el "{fecha}" de "{inicio}" a "{fin}"')
+def step_impl(context: behave.runner.Context, cliente: str, fecha: str, inicio: str, fin: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type fecha: str
+    :type inicio: str
+    :type fin: str
+    """
+    cita = _sede(context).buscar_por_codigo(ultima(context, cliente).codigo)
+    assert (cita.inicio, cita.fin) == (_inicio(fecha, inicio), _inicio(fecha, fin)), \
+        f"Cita en {cita.inicio} - {cita.fin}"
+
+
+@step('la cita de "{cliente}" queda en estado "{estado}"')
+def step_impl(context: behave.runner.Context, cliente: str, estado: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type estado: str
+    """
+    cita = _sede(context).buscar_por_codigo(ultima(context, cliente).codigo)
+    assert cita.estado == estado, f"Estado {cita.estado!r} != {estado!r}"
+
+
+@step('la cita de "{cliente}" queda asignada a "{especialista}"')
+def step_impl(context: behave.runner.Context, cliente: str, especialista: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type especialista: str
+    """
+    cita = _sede(context).buscar_por_codigo(ultima(context, cliente).codigo)
+    assert cita.especialista == especialista, f"Asignada a {cita.especialista!r}"
+
+
+@step('la cita de "{cliente}" conserva su código')
+def step_impl(context: behave.runner.Context, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    """
+    assert ultima(context, cliente).codigo == context.antes[4]
+
+
+@step('la cita de "{cliente}" no cambia')
+def step_impl(context: behave.runner.Context, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    """
+    cita = _sede(context).buscar_por_codigo(ultima(context, cliente).codigo)
+    actual = (cita.inicio, cita.fin, cita.estado, cita.especialista, cita.codigo)
+    assert actual == context.antes, f"{actual} != {context.antes}"
+    assert cita.modificado_por == "", f"Modificada por {cita.modificado_por!r}"
+
+
+@step('la cita de "{cliente}" figura modificada por "{personal}"')
+def step_impl(context: behave.runner.Context, cliente: str, personal: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type personal: str
+    """
+    cita = ultima(context, cliente)
+    comprobante = _sede(context).comprobante(cita)
+    assert comprobante["modificado por"] == personal, comprobante["modificado por"]
+
+
+@step('el horario de "{especialista}" el "{fecha}" a las "{hora}" queda disponible para "{servicio}"')
+def step_impl(context: behave.runner.Context, especialista: str, fecha: str, hora: str, servicio: str):
+    """
+    :type context: behave.runner.Context
+    :type especialista: str
+    :type fecha: str
+    :type hora: str
+    :type servicio: str
+    """
+    motivo = _sede(context).evaluar(especialista, servicio, _inicio(fecha, hora))
+    assert motivo is None, f"No disponible: {motivo}"
+
+
+@step('que el salón canceló la cita de "{cliente}"')
+def step_impl(context: behave.runner.Context, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    """
+    cita = ultima(context, cliente)
+    _sede(context).cancelar(cita.codigo, context.personal, "salón")
+    assert cita.estado == "cancelada" and cita.origen_cancelacion == "salón"
+
+
+@step('consulto la agenda de "{especialista}" del "{fecha}"')
+def step_impl(context: behave.runner.Context, especialista: str, fecha: str):
+    """
+    :type context: behave.runner.Context
+    :type especialista: str
+    :type fecha: str
+    """
+    agenda = ejecutar(context, _sede(context).agenda, especialista, date.fromisoformat(fecha))
+    context.agenda = agenda
+    context.mensaje = agenda.mensaje if agenda else None
+
+
+@step('el sistema muestra la agenda en este orden:')
+def step_impl(context: behave.runner.Context):
+    """
+    :type context: behave.runner.Context
+    """
+    columnas = context.table.headings
+    real = []
+    for c in context.agenda.citas:
+        valores = {
+            "hora": c.inicio.strftime("%H:%M"), "fin": c.fin.strftime("%H:%M"),
+            "cliente": c.cliente, "servicio": c.servicio, "canal": c.canal,
+            "notas": "; ".join(texto for _, texto in c.notas),
+        }
+        real.append(tuple(valores[col] for col in columnas))
+    esperado = [tuple(fila[col] for col in columnas) for fila in context.table]
+    assert real == esperado, f"Agenda {real} != esperada {esperado}"
+
+
+@step('consulto las citas del cliente "{cliente}"')
+def step_impl(context: behave.runner.Context, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    """
+    resultado = ejecutar(context, _sede(context).mis_citas, cliente)
+    context.mis_citas = resultado
+    context.mensaje = resultado.mensaje if resultado else None
+
+
+@step('el sistema muestra las citas del cliente en este orden:')
+def step_impl(context: behave.runner.Context):
+    """
+    :type context: behave.runner.Context
+    """
+    columnas = context.table.headings
+    real = []
+    for c in context.mis_citas.citas:
+        valores = {
+            "fecha": c.inicio.date().isoformat(), "hora": c.inicio.strftime("%H:%M"),
+            "servicio": c.servicio, "especialista": c.especialista, "canal": c.canal,
+        }
+        real.append(tuple(valores[col] for col in columnas))
+    esperado = [tuple(fila[col] for col in columnas) for fila in context.table]
+    assert real == esperado, f"Citas {real} != esperadas {esperado}"
+
+
+@step('agrego la nota "{texto}" a la cita de "{cliente}"')
+def step_impl(context: behave.runner.Context, texto: str, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type texto: str
+    :type cliente: str
+    """
+    ejecutar(context, _sede(context).agregar_nota, context.personal, ultima(context, cliente).codigo, texto)
+
+
+@step('agrego una nota de {largo:d} caracteres a la cita de "{cliente}"')
+def step_impl(context: behave.runner.Context, largo: int, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type largo: int
+    :type cliente: str
+    """
+    ejecutar(context, _sede(context).agregar_nota, context.personal, ultima(context, cliente).codigo, "x" * largo)
+
+
+@step('agrego una nota vacía a la cita de "{cliente}"')
+def step_impl(context: behave.runner.Context, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    """
+    ejecutar(context, _sede(context).agregar_nota, context.personal, ultima(context, cliente).codigo, "  ")
+
+
+@step('agrego la nota "{texto}" a la cita con código "{codigo}"')
+def step_impl(context: behave.runner.Context, texto: str, codigo: str):
+    """
+    :type context: behave.runner.Context
+    :type texto: str
+    :type codigo: str
+    """
+    ejecutar(context, _sede(context).agregar_nota, context.personal, codigo, texto)
+
+
+@step('que "{autor}" agregó la nota "{texto}" a la cita de "{cliente}"')
+def step_impl(context: behave.runner.Context, autor: str, texto: str, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type autor: str
+    :type texto: str
+    :type cliente: str
+    """
+    cita = ultima(context, cliente)
+    _sede(context).agregar_nota(autor, cita.codigo, texto)
+    assert (autor, texto) in cita.notas
+
+
+@step('la cita de "{cliente}" tiene {cantidad:d} nota(s)')
+def step_impl(context: behave.runner.Context, cliente: str, cantidad: int):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    :type cantidad: int
+    """
+    real = len(_sede(context).buscar_por_codigo(ultima(context, cliente).codigo).notas)
+    assert real == cantidad, f"Notas: {real}, esperadas: {cantidad}"
+
+
+@step('la cita de "{cliente}" tiene las notas:')
+def step_impl(context: behave.runner.Context, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    """
+    cita = _sede(context).buscar_por_codigo(ultima(context, cliente).codigo)
+    esperado = [(f["autor"], f["nota"]) for f in context.table]
+    assert cita.notas == esperado, f"Notas {cita.notas} != esperadas {esperado}"
+
+
+@step('el comprobante de la cita de "{cliente}" no muestra las notas')
+def step_impl(context: behave.runner.Context, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    """
+    cita = ultima(context, cliente)
+    assert cita.notas, "La cita no tiene notas que ocultar"
+    comprobante = _sede(context).comprobante(cita)
+    visible = " ".join(str(v) for v in comprobante.values())
+    assert not any(texto in visible for _, texto in cita.notas), comprobante
+    assert "notas" not in comprobante
+
+
+@step('la lista no incluye citas de "{cliente}"')
+def step_impl(context: behave.runner.Context, cliente: str):
+    """
+    :type context: behave.runner.Context
+    :type cliente: str
+    """
+    ajenas = [c for c in context.mis_citas.citas if c.cliente == cliente]
+    assert not ajenas, f"Se muestran citas ajenas: {ajenas}"
+
+
+@step('el sistema informa "{mensaje}"')
+def step_impl(context: behave.runner.Context, mensaje: str):
+    """
+    :type context: behave.runner.Context
+    :type mensaje: str
+    """
+    assert context.mensaje == mensaje, f"Mensaje {context.mensaje!r} != {mensaje!r}"
